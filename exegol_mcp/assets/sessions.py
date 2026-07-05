@@ -3,6 +3,7 @@ from typing import Optional
 
 from mcp.server.fastmcp import Context
 
+from exegol_mcp.utils.async_utils import run_in_thread
 from exegol_mcp.utils.exegol_utils import get_container_by_name, check_exegol_readiness
 from exegol_mcp.mcp_app import mcp_server
 from exegol_mcp.models.container import ExecutionResult
@@ -122,7 +123,8 @@ async def _execute_remote_command(
         await ctx.info(f"Full netexec command: {netexec_cmd}")
     
     # Execute command in container
-    exit_code, output = await container.exec_raw(netexec_cmd)
+    # Run in a worker thread: exec_raw() blocks the whole MCP event loop otherwise.
+    exit_code, output = await run_in_thread(container.exec_raw(netexec_cmd))
     
     # Parse netexec output to extract only the command output
     # netexec outputs logs in format: "PROTOCOL  IP  PORT  IP  [*] or [+] message"
