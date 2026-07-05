@@ -4,6 +4,7 @@ from typing import List
 
 from mcp.server.fastmcp import Context
 
+from exegol_mcp.utils.async_utils import run_in_thread
 from exegol_mcp.utils.exegol_utils import get_container_by_name, check_exegol_readiness, read_installed_resources
 from exegol_mcp.mcp_app import mcp_server
 from exegol_mcp.models.container import InstalledTool, ExecutionResult
@@ -30,7 +31,8 @@ async def _read_installed_tools_csv(container_name: str, ctx: Context) -> str:
 
     # Read the installed_tools.csv file from the container
     # The file is located at /.exegol/installed_tools.csv in each container
-    exit_code, output = await container.exec_raw("cat /.exegol/installed_tools.csv")
+    # Run in a worker thread: exec_raw() blocks the whole MCP event loop otherwise.
+    exit_code, output = await run_in_thread(container.exec_raw("cat /.exegol/installed_tools.csv"))
 
     if exit_code != 0:
         await ctx.error(f"Failed to read installed_tools.csv from container '{container_name}'")
@@ -122,7 +124,8 @@ async def get_tool_help(
 
     for flag in help_flags:
         command = f"{tool_name} {flag}"
-        exit_code, output = await container.exec_raw(command)
+        # Run in a worker thread: exec_raw() blocks the whole MCP event loop otherwise.
+        exit_code, output = await run_in_thread(container.exec_raw(command))
 
         if exit_code == 0:
             await ctx.info(f"Successfully retrieved help using '{flag}' flag")

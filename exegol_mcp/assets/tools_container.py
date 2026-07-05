@@ -1,5 +1,6 @@
 from mcp.server.fastmcp import Context
 
+from exegol_mcp.utils.async_utils import run_in_thread
 from exegol_mcp.utils.exegol_utils import get_container_by_name, check_exegol_readiness
 from exegol_mcp.mcp_app import mcp_server
 from exegol_mcp.models.container import ExecutionResult
@@ -65,7 +66,9 @@ async def execute_command_in_container(
             raise RuntimeError(error_msg)
 
     # 3. Execute the command
-    exit_code, result = await container.exec_raw(command)
+    # Run in a worker thread: exec_raw() is a blocking call under the hood (see
+    # run_in_thread docstring) and would otherwise freeze the whole MCP event loop.
+    exit_code, result = await run_in_thread(container.exec_raw(command))
 
     if exit_code == 0:
         await ctx.info(f"Command executed successfully")

@@ -10,6 +10,7 @@ from mcp.server.fastmcp import Context
 
 from exegol_mcp.models.container import ContainerInfo
 from exegol_mcp.models.image import ImageInfo
+from exegol_mcp.utils.async_utils import run_in_thread
 
 
 async def check_exegol_readiness(ctx: Optional[Context] = None) -> bool:
@@ -176,7 +177,10 @@ async def read_installed_resources(ctx: Context, container_name: str, target_os:
 
     # Read the installed_tools.csv file from the container
     # The file is located at /.exegol/installed_tools.csv in each container
-    exit_code, output = await container.exec_raw(f"find /opt/resources/{target_os} -type f | grep -iv '/.git' | grep -ivE '\\.(md|png|jpg|txt|py|c|cpp|cs|h|sln|vcxproj(.filters)?|xml|csproj|yml|pdb|dll|idl|sys|chm|desktop|json|pssproj|rst|spec|xsd|config|asm)$' | grep -ivE '/(LICEN[SC]E|makefile|bootstrap|dockerfile)$'")
+    # Run in a worker thread: exec_raw() blocks the whole MCP event loop otherwise.
+    exit_code, output = await run_in_thread(container.exec_raw(
+        f"find /opt/resources/{target_os} -type f | grep -iv '/.git' | grep -ivE '\\.(md|png|jpg|txt|py|c|cpp|cs|h|sln|vcxproj(.filters)?|xml|csproj|yml|pdb|dll|idl|sys|chm|desktop|json|pssproj|rst|spec|xsd|config|asm)$' | grep -ivE '/(LICEN[SC]E|makefile|bootstrap|dockerfile)$'"
+    ))
 
     if exit_code != 0:
         await ctx.error(f"Failed to read installed_tools.csv from container '{container_name}'")
